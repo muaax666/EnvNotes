@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EnvNote's</title>
+    <!-- PWA Meta Etiketleri -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#6366f1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/564/564445.png">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        
+        :root {
+            --app-bg: #f8fafc;
+            --card-bg: rgba(255, 255, 255, 0.8);
+            --text-main: #1e293b;
+            --primary-grad: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--app-bg);
+            color: var(--text-main);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        .note-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+        }
+
+        .theme-dot {
+            width: 40px; height: 40px; border-radius: 50%; cursor: pointer; flex-shrink: 0;
+            transition: all 0.3s ease; border: 3px solid rgba(255,255,255,0.2);
+        }
+
+        .theme-dot.active { transform: scale(1.15); border-color: #fff; box-shadow: 0 8px 15px rgba(0,0,0,0.2); }
+        .dynamic-bg { background: var(--primary-grad); }
+        
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .animate-slide-up { animation: slideUp 0.3s ease-out; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="min-h-screen pb-32">
+    <div class="dark-mode-overlay fixed inset-0 z-[-1] opacity-0 transition-opacity duration-400 bg-slate-900"></div>
+
+    <header class="sticky top-0 z-30 px-6 pt-8 pb-4 border-b border-white/10 backdrop-blur-xl">
+        <div class="flex justify-between items-center mb-6">
+            <div>
+                <h1 class="text-3xl font-extrabold italic tracking-tighter">EnvNote's</h1>
+                <p class="text-[10px] font-bold opacity-50 uppercase tracking-[0.2em]">PWA Edition</p>
+            </div>
+            <button id="modeToggle" class="w-12 h-12 flex items-center justify-center rounded-2xl bg-white/10 border border-white/10 shadow-lg active:scale-90 transition-all">
+                <i id="modeIcon" class="fas fa-moon text-lg"></i>
+            </button>
+        </div>
+        
+        <div class="flex space-x-4 overflow-x-auto no-scrollbar py-2" id="themePicker">
+            <div class="theme-dot active" data-id="0" style="background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%)"></div>
+            <div class="theme-dot" data-id="1" style="background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)"></div>
+            <div class="theme-dot" data-id="2" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%)"></div>
+            <div class="theme-dot" data-id="3" style="background: linear-gradient(135deg, #f97316 0%, #db2777 100%)"></div>
+            <div class="theme-dot" data-id="4" style="background: linear-gradient(135deg, #4b5563 0%, #111827 100%)"></div>
+        </div>
+    </header>
+
+    <div class="px-6 mt-6">
+        <div class="relative">
+            <input type="text" id="searchInput" placeholder="Notlarda ara..." 
+                class="w-full pl-12 pr-4 py-4 rounded-3xl bg-black/5 dark:bg-white/5 border border-white/10 backdrop-blur-md outline-none">
+            <i class="fas fa-search absolute left-5 top-1/2 -translate-y-1/2 opacity-30"></i>
+        </div>
+    </div>
+
+    <main id="notesContainer" class="px-6 mt-8 space-y-5"></main>
+
+    <div id="emptyState" class="hidden flex flex-col items-center justify-center mt-32 opacity-20">
+        <i class="fas fa-feather text-5xl mb-4"></i>
+        <p class="font-bold tracking-widest text-xs uppercase">Not Bulunamadı</p>
+    </div>
+
+    <button id="addNoteBtn" class="dynamic-bg fixed bottom-10 right-8 w-16 h-16 text-white rounded-[24px] shadow-2xl flex items-center justify-center text-2xl active:scale-90 z-40">
+        <i class="fas fa-plus"></i>
+    </button>
+
+    <div id="noteModal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center p-0 bg-black/60 backdrop-blur-sm">
+        <div class="bg-[var(--card-bg)] w-full max-w-xl rounded-t-[40px] sm:rounded-[40px] overflow-hidden shadow-2xl animate-slide-up border-t border-white/20">
+            <div class="p-8">
+                <div class="flex justify-between items-center mb-8">
+                    <span class="text-[10px] font-black uppercase tracking-[0.2em] opacity-40">Düzenle</span>
+                    <button id="closeModal" class="w-10 h-10 flex items-center justify-center rounded-full bg-black/5"><i class="fas fa-times"></i></button>
+                </div>
+                <input type="text" id="noteTitle" placeholder="Başlık" class="w-full text-3xl font-black bg-transparent border-none outline-none mb-4">
+                <textarea id="noteContent" placeholder="Not içeriği..." rows="10" class="w-full bg-transparent border-none outline-none resize-none text-lg leading-relaxed"></textarea>
+            </div>
+            <div class="px-8 py-6 bg-black/5 flex justify-between items-center">
+                <button id="deleteBtn" class="text-red-500 font-bold text-xs uppercase opacity-0 pointer-events-none transition-opacity">Sil</button>
+                <button id="saveBtn" class="dynamic-bg px-12 py-4 text-white rounded-2xl font-black shadow-lg">KAYDET</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // PWA Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').then(reg => {
+                    console.log('SW Registered');
+                }).catch(err => console.log('SW Error', err));
+            });
+        }
+
+        let notes = JSON.parse(localStorage.getItem('env_v2_notes')) || [];
+        let isDarkMode = localStorage.getItem('env_v2_isDarkMode') === 'true';
+        let activeThemeId = localStorage.getItem('env_v2_themeId') || '0';
+        
+        const themes = [
+            { bg: '#f8fafc', darkBg: '#0f172a', card: 'rgba(255,255,255,0.8)', darkCard: 'rgba(30,41,59,0.7)', text: '#1e293b', darkText: '#f8fafc', grad: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)' },
+            { bg: '#f0f9ff', darkBg: '#020617', card: 'rgba(255,255,255,0.8)', darkCard: 'rgba(15,23,42,0.7)', text: '#0f172a', darkText: '#e0f2fe', grad: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)' },
+            { bg: '#f0fdf4', darkBg: '#06160e', card: 'rgba(255,255,255,0.8)', darkCard: 'rgba(20,30,25,0.7)', text: '#064e3b', darkText: '#dcfce7', grad: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' },
+            { bg: '#fff7ed', darkBg: '#1a0b0b', card: 'rgba(255,255,255,0.8)', darkCard: 'rgba(40,20,20,0.7)', text: '#7c2d12', darkText: '#ffedd5', grad: 'linear-gradient(135deg, #f97316 0%, #db2777 100%)' },
+            { bg: '#f1f5f9', darkBg: '#111827', card: 'rgba(255,255,255,0.8)', darkCard: 'rgba(31,41,55,0.7)', text: '#111827', darkText: '#f9fafb', grad: 'linear-gradient(135deg, #4b5563 0%, #111827 100%)' }
+        ];
+
+        let editingId = null;
+        const notesContainer = document.getElementById('notesContainer');
+        const emptyState = document.getElementById('emptyState');
+
+        function updateUI() {
+            const current = themes[parseInt(activeThemeId)];
+            const root = document.documentElement;
+            const bgColor = isDarkMode ? current.darkBg : current.bg;
+            const cardColor = isDarkMode ? current.darkCard : current.card;
+            const textColor = isDarkMode ? current.darkText : current.text;
+
+            root.style.setProperty('--app-bg', bgColor);
+            root.style.setProperty('--card-bg', cardColor);
+            root.style.setProperty('--text-main', textColor);
+            root.style.setProperty('--primary-grad', current.grad);
+
+            document.body.classList.toggle('is-dark', isDarkMode);
+            document.querySelector('.dark-mode-overlay').style.opacity = isDarkMode ? '1' : '0';
+            document.getElementById('modeIcon').className = isDarkMode ? 'fas fa-sun text-yellow-400' : 'fas fa-moon';
+            
+            document.querySelectorAll('.theme-dot').forEach((dot, idx) => {
+                dot.classList.toggle('active', idx === parseInt(activeThemeId));
+            });
+        }
+
+        function renderNotes(filter = '') {
+            notesContainer.innerHTML = '';
+            const filtered = notes.filter(n => n.title.toLowerCase().includes(filter.toLowerCase()) || n.content.toLowerCase().includes(filter.toLowerCase()));
+            if (filtered.length === 0) { emptyState.classList.remove('hidden'); } 
+            else {
+                emptyState.classList.add('hidden');
+                filtered.forEach(note => {
+                    const card = document.createElement('div');
+                    card.className = 'note-card p-6 shadow-xl cursor-pointer active:scale-[0.98] transition-all';
+                    card.onclick = () => openModal(note);
+                    card.innerHTML = `
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="font-extrabold text-xl truncate pr-4">${note.title || 'İsimsiz'}</h3>
+                            <div class="w-1.5 h-1.5 rounded-full dynamic-bg"></div>
+                        </div>
+                        <p class="opacity-60 text-sm line-clamp-3">${note.content}</p>
+                    `;
+                    notesContainer.appendChild(card);
+                });
+            }
+        }
+
+        function openModal(note = null) {
+            editingId = note ? note.id : null;
+            document.getElementById('noteTitle').value = note ? note.title : '';
+            document.getElementById('noteContent').value = note ? note.content : '';
+            document.getElementById('deleteBtn').style.opacity = note ? '1' : '0';
+            document.getElementById('deleteBtn').style.pointerEvents = note ? 'auto' : 'none';
+            document.getElementById('noteModal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('noteModal').classList.add('hidden'); }
+
+        document.getElementById('saveBtn').onclick = () => {
+            const title = document.getElementById('noteTitle').value;
+            const content = document.getElementById('noteContent').value;
+            if (!title && !content) return;
+            if (editingId) {
+                const idx = notes.findIndex(n => n.id === editingId);
+                notes[idx] = { ...notes[idx], title, content };
+            } else { notes.unshift({ id: Date.now(), title, content }); }
+            localStorage.setItem('env_v2_notes', JSON.stringify(notes));
+            closeModal(); renderNotes();
+        };
+
+        document.getElementById('deleteBtn').onclick = () => {
+            notes = notes.filter(n => n.id !== editingId);
+            localStorage.setItem('env_v2_notes', JSON.stringify(notes));
+            closeModal(); renderNotes();
+        };
+
+        document.getElementById('modeToggle').onclick = () => {
+            isDarkMode = !isDarkMode;
+            localStorage.setItem('env_v2_isDarkMode', isDarkMode);
+            updateUI();
+        };
+
+        document.getElementById('themePicker').onclick = (e) => {
+            const dot = e.target.closest('.theme-dot');
+            if (dot) {
+                activeThemeId = dot.dataset.id;
+                localStorage.setItem('env_v2_themeId', activeThemeId);
+                updateUI();
+            }
+        };
+
+        document.getElementById('addNoteBtn').onclick = () => openModal();
+        document.getElementById('closeModal').onclick = () => closeModal();
+        document.getElementById('searchInput').oninput = (e) => renderNotes(e.target.value);
+
+        updateUI(); renderNotes();
+    </script>
+</body>
+</html>
